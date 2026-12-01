@@ -1,0 +1,85 @@
+name: UI screenshots (phone/tablet x ar/en)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Phone: portrait only (the app locks it)
+          - { name: phone-ar,  profile: pixel_6,  api: 34, lang: ar, rotation: 0 }
+          - { name: phone-en,  profile: pixel_6,  api: 34, lang: en, rotation: 0 }
+          # Tablet: both orientations
+          - { name: tablet-ar-port,  profile: Nexus 10, api: 34, lang: ar, rotation: 0 }
+          - { name: tablet-ar-land,  profile: Nexus 10, api: 34, lang: ar, rotation: 1 }
+          - { name: tablet-en-port,  profile: Nexus 10, api: 34, lang: en, rotation: 0 }
+          - { name: tablet-en-land,  profile: Nexus 10, api: 34, lang: en, rotation: 1 }
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install SDK and build debug APK
+        run: |
+          yes | sdkmanager --licenses > /dev/null
+          sdkmanager "platforms;android-36" "build-tools;35.0.0"
+          ./gradlew :app:assembleDebug --console=plain
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Run emulator and capture
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: default
+          arch: x86_64
+          profile: ${{ matrix.profile }}
+          force-avd-creation: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            set -e
+            PKG=com.temzit.recorder
+            adb wait-for-device
+            adb shell pm grant $PKG android.permission.RECORD_AUDIO
+            adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
+            # Per-app language (the app reads LocaleManager application locales)
+            adb shell cmd locale set-app-locales $PKG --locales ${{ matrix.lang }}
+            # Orientation
+            adb shell settings put system accelerometer_rotation 0
+            adb shell settings put system user_rotation ${{ matrix.rotation }}
+            # Onboarding: Next, Next, Allow-and-start (coordinates as fractions of screen size)
+            adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 > /dev/null
+            sleep 6
+            read W H <<< $(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tr 'x' ' ')
+            tap() { adb shell input tap $(( $1 * W / 100 )) $(( $2 * H / 100 )); sleep 2; }
+            tap 50 92   # Next
+            tap 50 92   # Next
+            tap 50 92   # Allow and start
+            sleep 2
+            mkdir -p shots
+            shot() { adb shell screencap -p /sdcard/s.png && adb pull /sdcard/s.png "shots/$1.png" > /dev/null; }
+            shot "${{ matrix.name }}-record"
+            # Library screen
+            read W2 H2 <<< $(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tr 'x' ' ')
+            adb shell input tap $(( 12 * W2 / 100 )) $(( 5 * H2 / 100 )) > /dev/null || true
+            sleep 3
+            shot "${{ matrix.name }}-library"
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots-${{ matrix.name }}
+          path: shots/

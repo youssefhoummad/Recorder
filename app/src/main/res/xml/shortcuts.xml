@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="quick_record"
+        android:enabled="true"
+        android:icon="@drawable/ic_mic"
+        android:shortcutShortLabel="@string/quick_record">
+        <intent
+            android:action="app.recorder.QUICK_RECORD"
+            android:targetClass="app.recorder.MainActivity"
+            android:targetPackage="app.recorder" />
+    </shortcut>
+</shortcuts>

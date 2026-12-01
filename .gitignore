@@ -1,0 +1,25 @@
+# Signing - never commit keys or passwords
+*.jks
+*.keystore
+*.p12
+*.pem
+key.properties
+local.properties
+
+# Build outputs
+/build/
+**/build/
+.gradle/
+.kotlin/
+*.apk
+*.aab
+*.zip
+*.zip.txt
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+
+# Keep the Gradle wrapper jar (binary, needed by CI)
+!gradle/wrapper/gradle-wrapper.jar

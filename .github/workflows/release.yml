@@ -1,0 +1,45 @@
+name: Build and release APK
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Android SDK 36
+        run: |
+          yes | sdkmanager --licenses > /dev/null
+          sdkmanager "platforms;android-36" "build-tools;35.0.0"
+
+      - name: Build signed release APK
+        env:
+          KS_B64: ${{ secrets.KS_B64 }}
+          REC_STORE_PASS: ${{ secrets.KS_PASS }}
+        run: |
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/rec.jks"
+          export REC_KEYSTORE="$RUNNER_TEMP/rec.jks"
+          ./gradlew :app:assembleRelease --console=plain
+          rm -f "$RUNNER_TEMP/rec.jks"
+
+      - name: Verify APK
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          $ANDROID_HOME/build-tools/35.0.0/apksigner verify --print-certs "$APK" | grep "SHA-256"
+          $ANDROID_HOME/build-tools/35.0.0/aapt dump badging "$APK" | grep versionCode
+
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Recorder ${{ github.ref_name }}
+          files: app/build/outputs/apk/release/app-release.apk
