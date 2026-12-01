@@ -2,7 +2,7 @@
 # CI screenshot capture for Recorder.
 # Args: <shot-name> <locale> <rotation 0|1>
 set -e
-NAME="$1"; LANG="$2"; ROT="$3"
+NAME="$1"; LANG="$2"; ORIENT="$3"
 PKG=com.temzit.recorder
 LOG=shots/$NAME-log.txt
 mkdir -p shots
@@ -13,12 +13,11 @@ adb shell pm grant $PKG android.permission.RECORD_AUDIO
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
 adb shell cmd locale set-app-locales $PKG --locales "$LANG"
 
-# Rotation via window manager (honored on emulators where settings+powercycle is not).
-adb shell wm set-user-rotation lock "$ROT" || adb shell settings put system user_rotation "$ROT"
-sleep 3
+# Orientation comes from the AVD's hw.initialOrientation (set per matrix job).
+sleep 2
 
 {
-  echo "name=$NAME lang=$LANG rot=$ROT"
+  echo "name=$NAME lang=$LANG orient=$ORIENT"
   echo -n "wm size after rotation: "; adb shell wm size
   echo -n "dumpsys display rotation: "; adb shell dumpsys display | grep -m1 -oE "mCurrentOrientation=[0-9]+|rotation=[0-9]+" || echo unknown
 } > "$LOG"
@@ -53,7 +52,7 @@ except Exception:
     raise SystemExit
 H = 0
 nodes = []
-for m in re.finditer(r'<node\b[^>]*?/>', xml):
+for m in re.finditer(r'<node\b[^>]*>', xml):
     node = m.group(0)
     if 'clickable="true"' not in node:
         continue
@@ -92,7 +91,7 @@ except Exception:
     raise SystemExit
 nodes = []
 H = 0
-for m in re.finditer(r'<node\b[^>]*?/>', xml):
+for m in re.finditer(r'<node\b[^>]*>', xml):
     node = m.group(0)
     if 'clickable="true"' not in node:
         continue
