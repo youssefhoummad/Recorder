@@ -14,9 +14,9 @@ jobs:
           - { name: phone-ar,  profile: pixel_6,  api: 34, lang: ar, orient: Portrait, rot: 0 }
           - { name: phone-en,  profile: pixel_6,  api: 34, lang: en, orient: Portrait, rot: 0 }
           # Tablet: both orientations
-          - { name: tablet-ar-port,  profile: Nexus 10, api: 34, lang: ar, orient: Portrait, rot: 1 }
+          - { name: tablet-ar-port,  profile: Nexus 7, api: 34, lang: ar, orient: Portrait, rot: 0 }
           - { name: tablet-ar-land,  profile: Nexus 10, api: 34, lang: ar, orient: Landscape, rot: 0 }
-          - { name: tablet-en-port,  profile: Nexus 10, api: 34, lang: en, orient: Portrait, rot: 1 }
+          - { name: tablet-en-port,  profile: Nexus 7, api: 34, lang: en, orient: Portrait, rot: 0 }
           - { name: tablet-en-land,  profile: Nexus 10, api: 34, lang: en, orient: Landscape, rot: 0 }
 
     steps:
