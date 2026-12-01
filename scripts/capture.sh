@@ -16,12 +16,13 @@ adb shell cmd locale set-app-locales $PKG --locales "$LANG"
 # Orientation: AVD hw.initialOrientation (pre-launch) + explicit rotation lock.
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation "$ORIENT"
-sleep 2
+adb shell cmd window user-rotation lock "$ORIENT" > shots/rot-cmd.txt 2>&1 || true
+sleep 3
 
 {
   echo "name=$NAME lang=$LANG orient=$ORIENT"
   echo -n "wm size after rotation: "; adb shell wm size
-  echo -n "dumpsys display rotation: "; adb shell dumpsys display | grep -m1 -oE "mCurrentOrientation=[0-9]+|rotation=[0-9]+" || echo unknown
+  echo -n "dumpsys display rotation: "; adb shell dumpsys window displays | grep -m2 -E "mRotation|rotation=" || echo unknown; cat shots/rot-cmd.txt
 } > "$LOG"
 
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 > /dev/null
