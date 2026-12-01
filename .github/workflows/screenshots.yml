@@ -11,13 +11,13 @@ jobs:
       matrix:
         include:
           # Phone: portrait only (the app locks it)
-          - { name: phone-ar,  profile: pixel_6,  api: 34, lang: ar, orient: portrait }
-          - { name: phone-en,  profile: pixel_6,  api: 34, lang: en, orient: portrait }
+          - { name: phone-ar,  profile: pixel_6,  api: 34, lang: ar, orient: Portrait, rot: 0 }
+          - { name: phone-en,  profile: pixel_6,  api: 34, lang: en, orient: Portrait, rot: 0 }
           # Tablet: both orientations
-          - { name: tablet-ar-port,  profile: Nexus 10, api: 34, lang: ar, orient: portrait }
-          - { name: tablet-ar-land,  profile: Nexus 10, api: 34, lang: ar, orient: landscape }
-          - { name: tablet-en-port,  profile: Nexus 10, api: 34, lang: en, orient: portrait }
-          - { name: tablet-en-land,  profile: Nexus 10, api: 34, lang: en, orient: landscape }
+          - { name: tablet-ar-port,  profile: Nexus 10, api: 34, lang: ar, orient: Portrait, rot: 1 }
+          - { name: tablet-ar-land,  profile: Nexus 10, api: 34, lang: ar, orient: Landscape, rot: 0 }
+          - { name: tablet-en-port,  profile: Nexus 10, api: 34, lang: en, orient: Portrait, rot: 1 }
+          - { name: tablet-en-land,  profile: Nexus 10, api: 34, lang: en, orient: Landscape, rot: 0 }
 
     steps:
       - uses: actions/checkout@v4
@@ -49,7 +49,7 @@ jobs:
           pre-emulator-launch-script: echo "hw.initialOrientation=${{ matrix.orient }}" >> ~/.android/avd/test.avd/config.ini
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           disable-animations: true
-          script: bash scripts/capture.sh "${{ matrix.name }}" "${{ matrix.lang }}" "${{ matrix.orient }}"
+          script: bash scripts/capture.sh "${{ matrix.name }}" "${{ matrix.lang }}" "${{ matrix.rot }}"
 
       - name: Upload screenshots
         uses: actions/upload-artifact@v4

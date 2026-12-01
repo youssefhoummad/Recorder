@@ -13,7 +13,9 @@ adb shell pm grant $PKG android.permission.RECORD_AUDIO
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
 adb shell cmd locale set-app-locales $PKG --locales "$LANG"
 
-# Orientation comes from the AVD's hw.initialOrientation (set per matrix job).
+# Orientation: AVD hw.initialOrientation (pre-launch) + explicit rotation lock.
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation "$ORIENT"
 sleep 2
 
 {
@@ -101,9 +103,20 @@ for m in re.finditer(r'<node\b[^>]*>', xml):
     x1,y1,x2,y2 = map(int, b.groups())
     H = max(H, y2)
     nodes.append(((x1+x2)//2, (y1+y2)//2))
-top = sorted([n for n in nodes if n[1] < H*0.09], key=lambda n: n[0])
-if len(top) >= 2:
-    print(top[1][0], top[1][1])
+lib = None
+for m in re.finditer(r'<node\b[^>]*?>', xml):
+    node = m.group(0)
+    if 'Library' in node or 'المكتبة' in node:
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+        if b:
+            x1,y1,x2,y2 = map(int, b.groups())
+            lib = ((x1+x2)//2, (y1+y2)//2)
+if lib:
+    print(lib[0], lib[1])
+else:
+    top = sorted([n for n in nodes if n[1] < H*0.09], key=lambda n: n[0])
+    if len(top) >= 2:
+        print(top[1][0], top[1][1])
 PY
 )
 echo "tap_library -> '$LIB'" >> "$LOG"
