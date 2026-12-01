@@ -48,34 +48,7 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           disable-animations: true
-          script: |
-            set -e
-            PKG=com.temzit.recorder
-            adb wait-for-device
-            adb shell pm grant $PKG android.permission.RECORD_AUDIO
-            adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
-            # Per-app language (the app reads LocaleManager application locales)
-            adb shell cmd locale set-app-locales $PKG --locales ${{ matrix.lang }}
-            # Orientation
-            adb shell settings put system accelerometer_rotation 0
-            adb shell settings put system user_rotation ${{ matrix.rotation }}
-            # Onboarding: Next, Next, Allow-and-start (coordinates as fractions of screen size)
-            adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 > /dev/null
-            sleep 6
-            read W H <<< $(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tr 'x' ' ')
-            tap() { adb shell input tap $(( $1 * W / 100 )) $(( $2 * H / 100 )); sleep 2; }
-            tap 50 92   # Next
-            tap 50 92   # Next
-            tap 50 92   # Allow and start
-            sleep 2
-            mkdir -p shots
-            shot() { adb shell screencap -p /sdcard/s.png && adb pull /sdcard/s.png "shots/$1.png" > /dev/null; }
-            shot "${{ matrix.name }}-record"
-            # Library screen
-            read W2 H2 <<< $(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tr 'x' ' ')
-            adb shell input tap $(( 12 * W2 / 100 )) $(( 5 * H2 / 100 )) > /dev/null || true
-            sleep 3
-            shot "${{ matrix.name }}-library"
+          script: bash scripts/capture.sh "${{ matrix.name }}" "${{ matrix.lang }}" "${{ matrix.rotation }}"
 
       - name: Upload screenshots
         uses: actions/upload-artifact@v4
