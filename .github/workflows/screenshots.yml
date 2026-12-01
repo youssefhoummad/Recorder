@@ -29,8 +29,8 @@ jobs:
 
       - name: Install SDK and build debug APK
         run: |
-          yes | sdkmanager --licenses > /dev/null
-          sdkmanager "platforms;android-36" "build-tools;35.0.0"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"
           ./gradlew :app:assembleDebug --console=plain
 
       - name: Enable KVM
