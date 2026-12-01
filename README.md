@@ -1,6 +1,18 @@
-# مسجل (Recorder)
+<p align="center">
+  <img src="docs/store/icon-512.png" width="128" alt="Recorder icon">
+</p>
 
-Offline voice recorder for Android. No internet permission: everything stays on the device.
+<h1 align="center">مسجل (Recorder)</h1>
+
+<p align="center">Offline voice recorder for Android. No internet permission: everything stays on the device.</p>
+
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/store/screenshots/01-recording.jpg" width="220" alt="Recording in progress"></td>
+    <td align="center"><img src="docs/store/screenshots/02-playback.jpg" width="220" alt="Playback and edit view"></td>
+    <td align="center"><img src="docs/store/screenshots/03-idle.jpg" width="220" alt="Idle record screen"></td>
+  </tr>
+</table>
 
 - Kotlin + Jetpack Compose (Material 3 Expressive), Hilt, Room, DataStore, Media3
 - Arabic (RTL) and English (LTR) UI, per-app language picker
