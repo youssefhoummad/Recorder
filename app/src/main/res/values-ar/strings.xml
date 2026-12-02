@@ -113,7 +113,7 @@
     <string name="storage_location">مكان التخزين</string>
     <string name="storage_location_value">تخزين التطبيق (بلا أذونات)</string>
     <string name="about">حول</string>
-    <string name="about_body">مسجل 0.22. كل شيء يعمل على هاتفك. التطبيق بلا إنترنت.</string>
+    <string name="about_body">مسجل 0.22.1. كل شيء يعمل على هاتفك. التطبيق بلا إنترنت.</string>
     <string name="open_trash">المهملات، الاستعادة خلال 30 يومًا</string>
     <string name="wav_note">ملفات WAV كبيرة (بلا فقدان)</string>
     <string name="opus_note">Opus يحتاج أندرويد 10 أو أحدث، وإلا يُستخدم M4A</string>

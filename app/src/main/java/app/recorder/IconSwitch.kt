@@ -25,16 +25,23 @@ object IconSwitch {
     fun apply(ctx: Context, name: String) {
         val pm = ctx.packageManager
         val chosen = COMPONENTS.getValue(valid(name))
-        fun component(c: String) = ComponentName(ctx.packageName, ctx.packageName + c)
+        // Alias classes live in the code namespace (app.recorder), NOT in the
+        // applicationId (com.temzit.recorder): build the name from a real class.
+        val base = MainActivity::class.java.name.substringBeforeLast('.')
+        fun component(c: String) = ComponentName(ctx.packageName, base + c)
         // DONT_KILL_APP keeps the app alive; the launcher may need a moment
         // (or a refresh) to show the new icon - the settings row says so.
-        pm.setComponentEnabledSetting(component(chosen),
-            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-            PackageManager.DONT_KILL_APP)
-        COMPONENTS.forEach { (_, comp) ->
-            if (comp != chosen) pm.setComponentEnabledSetting(component(comp),
-                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+        try {
+            pm.setComponentEnabledSetting(component(chosen),
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
                 PackageManager.DONT_KILL_APP)
+            COMPONENTS.forEach { (_, comp) ->
+                if (comp != chosen) pm.setComponentEnabledSetting(component(comp),
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP)
+            }
+        } catch (_: IllegalArgumentException) {
+            // Never let a launcher-icon problem take the app down.
         }
     }
 }

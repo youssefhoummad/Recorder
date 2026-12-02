@@ -113,7 +113,7 @@
     <string name="storage_location">Storage location</string>
     <string name="storage_location_value">App storage (no permission needed)</string>
     <string name="about">About</string>
-    <string name="about_body">Recorder 0.22. Everything runs on your phone. The app has no internet access.</string>
+    <string name="about_body">Recorder 0.22.1. Everything runs on your phone. The app has no internet access.</string>
     <string name="open_trash">Trash, restore within 30 days</string>
     <string name="wav_note">WAV files are large (lossless)</string>
     <string name="opus_note">Opus needs Android 10 or newer; older phones use M4A</string>

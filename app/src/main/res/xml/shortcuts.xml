@@ -8,6 +8,6 @@
         <intent
             android:action="app.recorder.QUICK_RECORD"
             android:targetClass="app.recorder.MainActivity"
-            android:targetPackage="app.recorder" />
+            android:targetPackage="com.temzit.recorder" />
     </shortcut>
 </shortcuts>
