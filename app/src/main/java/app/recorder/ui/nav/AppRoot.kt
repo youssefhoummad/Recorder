@@ -51,6 +51,7 @@ object Routes {
     const val SETTINGS = "settings"
     const val PLAYER = "player/{id}"
     const val EDITOR = "editor/{id}"
+    const val FILTERS = "filters"
     fun editor(id: Long) = "editor/$id"
     fun player(id: Long) = "player/$id"
 }
@@ -155,6 +156,7 @@ fun AppRoot(vm: RootViewModel = hiltViewModel()) {
                             snackbar,
                             onOpenLibrary = { nav.navigate(Routes.LIBRARY) },
                             onOpenSettings = { nav.navigate(Routes.SETTINGS) },
+                            onOpenFilters = { nav.navigate(Routes.FILTERS) },
                         )
                     }
                     composable(Routes.LIBRARY) {
@@ -164,6 +166,12 @@ fun AppRoot(vm: RootViewModel = hiltViewModel()) {
                     composable(Routes.TRASH) { TrashScreen(onBack = { nav.popBackStack() }) }
                     composable(Routes.PLAYER, arguments = listOf(androidx.navigation.navArgument("id") { type = androidx.navigation.NavType.LongType })) {
                         PlayerScreen(onBack = { nav.popBackStack() }, onEdit = { nav.navigate(Routes.editor(it)) })
+                    }
+                    composable(Routes.FILTERS) {
+                        app.recorder.filters.FiltersScreen(
+                            onBack = { nav.popBackStack() },
+                            onSaved = { id -> nav.navigate(Routes.player(id)) },
+                        )
                     }
                     composable(Routes.EDITOR, arguments = listOf(androidx.navigation.navArgument("id") { type = androidx.navigation.NavType.LongType })) {
                         app.recorder.ui.editor.EditorScreen(

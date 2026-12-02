@@ -156,4 +156,17 @@
     <string name="accent_name">لون التمييز</string>
     <string name="app_icon">أيقونة التطبيق</string>
     <string name="app_icon_note">قد يستغرق تحديث الأيقونة على الشاشة الرئيسية بضع لحظات</string>
+    <string name="filters_title">فلاتر الصوت</string>
+    <string name="filters_recording">التسجيل</string>
+    <string name="filters_change">تغيير</string>
+    <string name="filters_pick">اختر تسجيلا</string>
+    <string name="filters_close">إغلاق</string>
+    <string name="filters_pitch">طبقة الصوت</string>
+    <string name="filters_echo">الصدى</string>
+    <string name="filters_noise">تنقية الصوت</string>
+    <string name="filters_preview">معاينة</string>
+    <string name="filters_original">الأصل</string>
+    <string name="filters_filtered">بعد الفلاتر</string>
+    <string name="filters_empty">لا توجد تسجيلات بعد. سجل شيئا أولا.</string>
+    <string name="filtered">بالفلاتر</string>
 </resources>

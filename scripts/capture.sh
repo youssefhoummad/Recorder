@@ -84,6 +84,47 @@ for i in 1 2 3 4; do tap_bottom_button; done
 shot() { adb shell screencap -p /sdcard/s.png && adb pull /sdcard/s.png "shots/$1.png" > /dev/null; }
 shot "$NAME-record"
 
+# Finds a node containing any of the needles; with FALLBACK3 prints the 3rd
+# clickable icon of the forced-LTR top strip (settings, library, filters).
+cat > /tmp/find_node.py <<'PY'
+import re, sys
+needles = [a for a in sys.argv[1:] if a != 'FALLBACK3']
+fallback = 'FALLBACK3' in sys.argv[1:]
+try:
+    xml = open('/tmp/ui.xml', encoding='utf-8').read()
+except Exception:
+    raise SystemExit
+nodes = []
+H = 0
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    node = m.group(0)
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    H = max(H, y2)
+    nodes.append(((x1+x2)//2, (y1+y2)//2, node))
+for cx, cy, node in nodes:
+    if any(n in node for n in needles):
+        print(cx, cy)
+        break
+else:
+    if fallback:
+        top = sorted([n for n in nodes if 'clickable="true"' in n[2] and n[1] < H*0.09], key=lambda n: n[0])
+        if len(top) >= 3:
+            print(top[2][0], top[2][1])
+PY
+find_node() { dump_ui || true; python3 /tmp/find_node.py "$@"; }
+
+# Filters screen (empty state: a fresh emulator has no recordings).
+FX=$(find_node 'Audio filters' 'فلاتر الصوت' FALLBACK3)
+echo "tap_filters -> '$FX'" >> "$LOG"
+if [ -n "$FX" ]; then adb shell input tap $FX; fi
+sleep 3
+shot "$NAME-filters"
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+
 # Library: second clickable icon in the top strip (forced-LTR header: settings, library).
 dump_ui || true
 LIB=$(python3 - <<'PY'
@@ -124,4 +165,24 @@ echo "tap_library -> '$LIB'" >> "$LOG"
 if [ -n "$LIB" ]; then adb shell input tap $LIB; fi
 sleep 3
 shot "$NAME-library"
+
+# Best-effort: record a few seconds, then capture the filters screen with its
+# real controls. If the emulator mic fails, the earlier shots still stand.
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+START=$(find_node 'Start recording' 'ابدأ التسجيل')
+echo "tap_start -> '$START'" >> "$LOG"
+if [ -n "$START" ]; then
+  adb shell input tap $START
+  sleep 5
+  STOP=$(find_node 'Stop and save' 'إيقاف وحفظ')
+  echo "tap_stop -> '$STOP'" >> "$LOG"
+  if [ -n "$STOP" ]; then adb shell input tap $STOP; fi
+  sleep 6
+  FX2=$(find_node 'Audio filters' 'فلاتر الصوت' FALLBACK3)
+  echo "tap_filters2 -> '$FX2'" >> "$LOG"
+  if [ -n "$FX2" ]; then adb shell input tap $FX2; fi
+  sleep 8
+  shot "$NAME-filters-ui"
+fi
 echo "done: $(ls shots/)" >> "$LOG"

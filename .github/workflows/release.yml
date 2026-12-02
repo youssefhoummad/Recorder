@@ -24,6 +24,9 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"
 
+      - name: Unit tests
+        run: ./gradlew :app:testDebugUnitTest --console=plain
+
       - name: Build signed release APK
         env:
           KS_B64: ${{ secrets.KS_B64 }}

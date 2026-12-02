@@ -31,7 +31,7 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"
-          ./gradlew :app:assembleDebug --console=plain
+          ./gradlew :app:assembleDebug :app:testDebugUnitTest --console=plain
 
       - name: Enable KVM
         run: |

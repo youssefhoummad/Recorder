@@ -156,4 +156,17 @@
     <string name="accent_name">Accent color</string>
     <string name="app_icon">App icon</string>
     <string name="app_icon_note">The home screen may take a moment to refresh the icon</string>
+    <string name="filters_title">Audio filters</string>
+    <string name="filters_recording">Recording</string>
+    <string name="filters_change">Change</string>
+    <string name="filters_pick">Choose a recording</string>
+    <string name="filters_close">Close</string>
+    <string name="filters_pitch">Voice pitch</string>
+    <string name="filters_echo">Echo</string>
+    <string name="filters_noise">Clean sound</string>
+    <string name="filters_preview">Preview</string>
+    <string name="filters_original">Original</string>
+    <string name="filters_filtered">With filters</string>
+    <string name="filters_empty">No recordings yet. Record something first.</string>
+    <string name="filtered">filtered</string>
 </resources>
