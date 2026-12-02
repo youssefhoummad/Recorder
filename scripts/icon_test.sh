@@ -19,6 +19,8 @@ find_node() {
   python3 - "$1" <<'PY'
 import re, sys
 want = sys.argv[1]
+need = 1 if want == 'White' else 2   # accent row reuses Navy/Black/Red labels; need both rows visible
+cnt = 0
 xml = open('/tmp/ui.xml', encoding='utf-8').read()
 hit = None
 # the accent swatches reuse the same labels; the icon swatches come LAST
@@ -27,8 +29,8 @@ for m in re.finditer(r'<node\b[^>]*>', xml):
     if f'text="{want}"' in n or f'content-desc="{want}"' in n:
         b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
         x1, y1, x2, y2 = map(int, b.groups())
-        hit = ((x1+x2)//2, (y1+y2)//2)
-if hit: print(*hit)
+        hit = ((x1+x2)//2, (y1+y2)//2); cnt += 1
+if hit and cnt >= need: print(*hit)
 PY
 }
 bottom_button() {
@@ -69,7 +71,6 @@ PY
 )
 echo "settings tap: $XY" >> "$LOG"
 adb shell input tap $XY; sleep 3
-for i in 1 2 3; do adb shell input swipe 500 1800 500 400 300; sleep 1; done
 FAIL=0
 for COLOR in Navy Black White Red; do
   FOUND=""
