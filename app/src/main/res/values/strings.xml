@@ -169,4 +169,5 @@
     <string name="filters_filtered">With filters</string>
     <string name="filters_empty">No recordings yet. Record something first.</string>
     <string name="filtered">filtered</string>
+    <string name="more">More options</string>
 </resources>

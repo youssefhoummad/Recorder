@@ -52,27 +52,41 @@ fun PlayerScreen(onBack: () -> Unit, onEdit: (Long) -> Unit = {}, onFilters: (Lo
                 title = { Text(r?.title ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
                 actions = {
-                    IconButton({ vm.toggleFavorite() }) {
-                        Icon(
-                            if (r?.favorite == true) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                            stringResource(R.string.favorite),
-                        )
-                    }
-                    IconButton({
-                        r?.let {
-                            val f = File(it.path)
-                            if (f.exists()) {
-                                val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
-                                val send = Intent(Intent.ACTION_SEND).setType(when (it.format) { "WAV" -> "audio/wav"; "OPUS" -> "audio/ogg"; else -> "audio/mp4" })
-                                    .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                ctx.startActivity(Intent.createChooser(send, ctx.getString(R.string.share_via)))
-                            }
-                        }
-                    }) { Icon(Icons.Default.Share, stringResource(R.string.share)) }
                     IconButton({ r?.let { onEdit(it.id) } }) { Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_cut), stringResource(R.string.edit)) }
                     IconButton({ r?.let { onFilters(it.id) } }) { Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_filters), stringResource(R.string.filters_title)) }
                     IconButton({ renameOpen = true }) { Icon(Icons.Default.Edit, stringResource(R.string.rename)) }
-                    IconButton({ deleteOpen = true }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) }
+                    var moreOpen by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton({ moreOpen = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
+                        DropdownMenu(expanded = moreOpen, onDismissRequest = { moreOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.favorite)) },
+                                leadingIcon = { Icon(if (r?.favorite == true) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null) },
+                                onClick = { moreOpen = false; vm.toggleFavorite() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.share)) },
+                                leadingIcon = { Icon(Icons.Default.Share, null) },
+                                onClick = {
+                                    moreOpen = false
+                                    r?.let {
+                                    val f = File(it.path)
+                                    if (f.exists()) {
+                                        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+                                        val send = Intent(Intent.ACTION_SEND).setType(when (it.format) { "WAV" -> "audio/wav"; "OPUS" -> "audio/ogg"; else -> "audio/mp4" })
+                                            .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        ctx.startActivity(Intent.createChooser(send, ctx.getString(R.string.share_via)))
+                                    }
+                                }
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.delete)) },
+                                leadingIcon = { Icon(Icons.Default.Delete, null) },
+                                onClick = { moreOpen = false; deleteOpen = true },
+                            )
+                        }
+                    }
                 },
             )
         },
