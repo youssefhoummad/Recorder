@@ -20,12 +20,15 @@ find_node() {
 import re, sys
 want = sys.argv[1]
 xml = open('/tmp/ui.xml', encoding='utf-8').read()
+hit = None
+# the accent swatches reuse the same labels; the icon swatches come LAST
 for m in re.finditer(r'<node\b[^>]*>', xml):
     n = m.group(0)
     if f'text="{want}"' in n or f'content-desc="{want}"' in n:
         b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
         x1, y1, x2, y2 = map(int, b.groups())
-        print((x1+x2)//2, (y1+y2)//2); break
+        hit = ((x1+x2)//2, (y1+y2)//2)
+if hit: print(*hit)
 PY
 }
 bottom_button() {
@@ -66,13 +69,14 @@ PY
 )
 echo "settings tap: $XY" >> "$LOG"
 adb shell input tap $XY; sleep 3
+for i in 1 2 3; do adb shell input swipe 500 1800 500 400 300; sleep 1; done
 FAIL=0
 for COLOR in Navy Black White Red; do
   FOUND=""
   for try in 1 2 3 4; do
     dump; XY=$(find_node "$COLOR")
     if [ -n "$XY" ]; then FOUND=1; break; fi
-    adb shell input swipe 500 1500 500 500 300; sleep 1
+    adb shell input swipe 500 1800 500 400 300; sleep 1
   done
   if [ -z "$FOUND" ]; then echo "$COLOR: swatch NOT FOUND" >> "$LOG"; FAIL=1; continue; fi
   adb shell input tap $XY; sleep 4
