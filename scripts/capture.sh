@@ -213,6 +213,9 @@ PY
   if [ -n "$ROW" ]; then adb shell input tap $ROW; fi
   sleep 4
   shot "$NAME-player"
+  MORE=$(find_node 'More options' 'المزيد')
+  echo "tap_more -> '$MORE'" >> "$LOG"
+  if [ -n "$MORE" ]; then adb shell input tap $MORE; sleep 2; shot "$NAME-player-menu"; adb shell input keyevent KEYCODE_BACK; sleep 2; fi
   FX2=$(find_node 'Audio filters' 'فلاتر الصوت')
   echo "tap_filters_player -> '$FX2'" >> "$LOG"
   if [ -n "$FX2" ]; then adb shell input tap $FX2; fi
