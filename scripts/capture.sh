@@ -118,14 +118,10 @@ else:
 PY
 find_node() { dump_ui || true; python3 /tmp/find_node.py "$@"; }
 
-# Filters screen (empty state: a fresh emulator has no recordings).
-FX=$(find_node 'Audio filters' 'فلاتر الصوت' FALLBACK3)
-echo "tap_filters -> '$FX'" >> "$LOG"
-if [ -n "$FX" ]; then adb shell input tap $FX; fi
-sleep 3
-shot "$NAME-filters"
-adb shell input keyevent KEYCODE_BACK
-sleep 2
+# The filters entry must NOT be on the home page any more.
+dump_ui || true
+HOMEFX=$(python3 /tmp/find_node.py 'Audio filters' 'فلاتر الصوت')
+echo "home_has_filters_icon -> '$HOMEFX' (expected empty)" >> "$LOG"
 
 # Library: second clickable icon in the top strip (forced-LTR header: settings, library).
 dump_ui || true
@@ -190,8 +186,35 @@ if [ -n "$START" ]; then
   echo "tap_stop -> '$STOP'" >> "$LOG"
   if [ -n "$STOP" ]; then adb shell input tap $STOP; fi
   sleep 6
-  FX2=$(find_node 'Audio filters' 'فلاتر الصوت' FALLBACK3)
-  echo "tap_filters2 -> '$FX2'" >> "$LOG"
+  # Library -> open the newest recording (first list row) -> player screen.
+  LIB2=$(find_node 'Library' 'المكتبة')
+  echo "tap_library2 -> '$LIB2'" >> "$LOG"
+  if [ -n "$LIB2" ]; then adb shell input tap $LIB2; fi
+  sleep 3
+  dump_ui || true
+  ROW=$(python3 - <<'PY'
+import html, re
+try:
+    xml = html.unescape(open('/tmp/ui.xml', encoding='utf-8').read())
+except Exception:
+    raise SystemExit
+nodes = []; H = 0
+for m in re.finditer(r'<node\b[^>]*>', xml):
+    node = m.group(0)
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not b: continue
+    x1, y1, x2, y2 = map(int, b.groups()); H = max(H, y2)
+    if 'clickable="true"' in node: nodes.append(((x1+x2)//2, (y1+y2)//2, y2-y1, x2-x1))
+rows = sorted([n for n in nodes if n[1] > H*0.15 and n[3] > 300], key=lambda n: n[1])
+if rows: print(rows[0][0], rows[0][1])
+PY
+)
+  echo "tap_row -> '$ROW'" >> "$LOG"
+  if [ -n "$ROW" ]; then adb shell input tap $ROW; fi
+  sleep 4
+  shot "$NAME-player"
+  FX2=$(find_node 'Audio filters' 'فلاتر الصوت')
+  echo "tap_filters_player -> '$FX2'" >> "$LOG"
   if [ -n "$FX2" ]; then adb shell input tap $FX2; fi
   sleep 8
   shot "$NAME-filters-ui"
