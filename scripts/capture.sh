@@ -48,13 +48,14 @@ tap_bottom_button() {
   dump_ui || return 0
   local XY
   XY=$(python3 - <<'PY'
-import re
+import html, re
 try:
     xml = open('/tmp/ui.xml', encoding='utf-8').read()
 except Exception:
     raise SystemExit
 H = 0
 nodes = []
+xml = html.unescape(xml)
 for m in re.finditer(r'<node\b[^>]*>', xml):
     node = m.group(0)
     if 'clickable="true"' not in node:
@@ -87,11 +88,12 @@ shot "$NAME-record"
 # Finds a node containing any of the needles; with FALLBACK3 prints the 3rd
 # clickable icon of the forced-LTR top strip (settings, library, filters).
 cat > /tmp/find_node.py <<'PY'
-import re, sys
+import html, re, sys
 needles = [a for a in sys.argv[1:] if a != 'FALLBACK3']
 fallback = 'FALLBACK3' in sys.argv[1:]
 try:
-    xml = open('/tmp/ui.xml', encoding='utf-8').read()
+    # uiautomator entity-encodes non-ASCII text; decode so Arabic labels match.
+    xml = html.unescape(open('/tmp/ui.xml', encoding='utf-8').read())
 except Exception:
     raise SystemExit
 nodes = []
@@ -128,13 +130,14 @@ sleep 2
 # Library: second clickable icon in the top strip (forced-LTR header: settings, library).
 dump_ui || true
 LIB=$(python3 - <<'PY'
-import re
+import html, re
 try:
     xml = open('/tmp/ui.xml', encoding='utf-8').read()
 except Exception:
     raise SystemExit
 nodes = []
 H = 0
+xml = html.unescape(xml)
 for m in re.finditer(r'<node\b[^>]*>', xml):
     node = m.group(0)
     if 'clickable="true"' not in node:
@@ -170,6 +173,14 @@ shot "$NAME-library"
 # real controls. If the emulator mic fails, the earlier shots still stand.
 adb shell input keyevent KEYCODE_BACK
 sleep 2
+# An onboarding tap may already have started a recording; stop it first so the
+# flow below is deterministic, then save a fresh clip for the filters screen.
+STOP0=$(find_node 'Stop and save' 'إيقاف وحفظ')
+echo "tap_stop0 -> '$STOP0'" >> "$LOG"
+if [ -n "$STOP0" ]; then
+  adb shell input tap $STOP0
+  sleep 6
+fi
 START=$(find_node 'Start recording' 'ابدأ التسجيل')
 echo "tap_start -> '$START'" >> "$LOG"
 if [ -n "$START" ]; then
