@@ -53,12 +53,14 @@ data class FiltersUi(
 
 @HiltViewModel
 class FiltersViewModel @Inject constructor(
+    handle: androidx.lifecycle.SavedStateHandle,
     @ApplicationContext private val context: Context,
     private val repo: RecordingRepository,
     private val finalizer: RecordingFinalizer,
     private val settingsRepo: SettingsRepository,
 ) : ViewModel() {
 
+    private val startId: Long? = handle.get<Long>("id")
     private val _ui = MutableStateFlow(FiltersUi())
     val ui: StateFlow<FiltersUi> = _ui.asStateFlow()
 
@@ -72,7 +74,7 @@ class FiltersViewModel @Inject constructor(
         viewModelScope.launch {
             repo.observeActive().collect { list ->
                 _ui.update { it.copy(recordings = list, loadingList = false) }
-                if (_ui.value.selected == null) list.maxByOrNull { it.createdAt }?.let { r -> select(r.id) }
+                if (_ui.value.selected == null) (list.firstOrNull { it.id == startId } ?: list.maxByOrNull { it.createdAt })?.let { r -> select(r.id) }
             }
         }
     }

@@ -35,7 +35,7 @@ import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun PlayerScreen(onBack: () -> Unit, onEdit: (Long) -> Unit = {}, vm: PlayerViewModel = hiltViewModel()) {
+fun PlayerScreen(onBack: () -> Unit, onEdit: (Long) -> Unit = {}, onFilters: (Long) -> Unit = {}, vm: PlayerViewModel = hiltViewModel()) {
     val rec by vm.recording.collectAsStateWithLifecycle()
     val ui by vm.ui.collectAsStateWithLifecycle()
     val marks by vm.bookmarks.collectAsStateWithLifecycle()
@@ -70,6 +70,7 @@ fun PlayerScreen(onBack: () -> Unit, onEdit: (Long) -> Unit = {}, vm: PlayerView
                         }
                     }) { Icon(Icons.Default.Share, stringResource(R.string.share)) }
                     IconButton({ r?.let { onEdit(it.id) } }) { Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_cut), stringResource(R.string.edit)) }
+                    IconButton({ r?.let { onFilters(it.id) } }) { Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_filters), stringResource(R.string.filters_title)) }
                     IconButton({ renameOpen = true }) { Icon(Icons.Default.Edit, stringResource(R.string.rename)) }
                     IconButton({ deleteOpen = true }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) }
                 },

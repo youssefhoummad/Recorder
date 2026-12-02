@@ -45,7 +45,6 @@ fun RecordScreen(
     snackbar: SnackbarHostState,
     onOpenLibrary: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenFilters: () -> Unit,
     vm: RecordViewModel = hiltViewModel(),
 ) {
     val st by vm.state.collectAsStateWithLifecycle()
@@ -89,9 +88,6 @@ fun RecordScreen(
                 }
                 IconButton(onClick = onOpenLibrary) {
                     Icon(painterResource(R.drawable.ic_library), stringResource(R.string.nav_library))
-                }
-                IconButton(onClick = onOpenFilters) {
-                    Icon(painterResource(R.drawable.ic_filters), stringResource(R.string.filters_title))
                 }
             }
         }
