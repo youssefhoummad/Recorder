@@ -27,13 +27,18 @@ object PcmDecoder {
         var ch = fmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
         var bytes = 0L
         var inDone = false; var outDone = false
+        // A decoder that never emits (damaged file, unsupported profile) used to spin
+        // here forever; the editor and filters screens then hung with no way out.
+        var idle = 0
         try {
             BufferedOutputStream(FileOutputStream(outPcm), 1 shl 16).use { out ->
                 val tmp = ByteArray(1 shl 16)
                 while (!outDone) {
+                    var progressed = false
                     if (!inDone) {
                         val i = codec.dequeueInputBuffer(2_000)
                         if (i >= 0) {
+                            progressed = true
                             val buf = codec.getInputBuffer(i)!!
                             val n = ex.readSampleData(buf, 0)
                             if (n < 0) { codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inDone = true }
@@ -42,9 +47,11 @@ object PcmDecoder {
                     }
                     val o = codec.dequeueOutputBuffer(info, 2_000)
                     if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        progressed = true
                         val f = codec.outputFormat
                         rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE); ch = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                     } else if (o >= 0) {
+                        progressed = true
                         val b = codec.getOutputBuffer(o)!!
                         b.position(info.offset); b.limit(info.offset + info.size)
                         while (b.hasRemaining()) {
@@ -54,6 +61,7 @@ object PcmDecoder {
                         codec.releaseOutputBuffer(o, false)
                         if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outDone = true
                     }
+                    if (progressed) idle = 0 else if (++idle >= 1500) throw IllegalStateException("decoder stalled")
                 }
             }
         } finally { runCatching { codec.stop() }; codec.release(); ex.release() }

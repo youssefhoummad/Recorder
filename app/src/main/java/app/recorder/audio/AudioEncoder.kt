@@ -74,13 +74,18 @@ object AudioEncoder {
         var inputDone = false
         var outputDone = false
         var readBytes = 0L
+        // A codec that stops producing output (unsupported rate, dead encoder) would
+        // otherwise spin here forever and leave the recording stuck on "saving".
+        var idle = 0
         try {
             FileInputStream(pcm).use { ins ->
                 val tmp = ByteArray(1 shl 16)
                 while (!outputDone) {
+                    var progressed = false
                     if (!inputDone) {
                         val idx = codec.dequeueInputBuffer(2_000)
                         if (idx >= 0) {
+                            progressed = true
                             val buf = codec.getInputBuffer(idx)!!
                             buf.clear()
                             val n = ins.read(tmp, 0, minOf(tmp.size, buf.capacity()))
@@ -99,8 +104,10 @@ object AudioEncoder {
                     when {
                         o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                             track = muxer.addTrack(codec.outputFormat); muxer.start(); muxerStarted = true
+                            progressed = true
                         }
                         o >= 0 -> {
+                            progressed = true
                             val data = codec.getOutputBuffer(o)!!
                             if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) info.size = 0
                             if (info.size > 0 && muxerStarted) {
@@ -111,12 +118,15 @@ object AudioEncoder {
                             if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
                         }
                     }
+                    if (progressed) idle = 0 else if (++idle >= 1500) break
                 }
             }
         } finally {
             runCatching { codec.stop() }; codec.release()
             runCatching { if (muxerStarted) muxer.stop() }; runCatching { muxer.release() }
         }
+        // Never hand back a path for a file the encoder did not actually write.
+        if (track < 0 || !muxerStarted) throw IllegalStateException("encoder produced no audio")
     }
 
     private fun ptsUs(bytes: Long, rate: Int, ch: Int) = bytes / (2L * ch) * 1_000_000L / rate

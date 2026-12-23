@@ -48,8 +48,10 @@ class RecordingService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var engine: RecordingEngine? = null
     private var session: Session? = null
-    private var focusRequest: AudioFocusRequest? = null
-    private var starting = false
+    @Volatile private var focusRequest: AudioFocusRequest? = null
+    /** True while the mic is being opened; STOP/PAUSE arriving in that window used to be lost. */
+    @Volatile private var starting = false
+    @Volatile private var stopRequested = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -60,15 +62,24 @@ class RecordingService : Service() {
             RecorderControl.ACTION_RESUME -> resume()
             RecorderControl.ACTION_STOP -> stopAndSave()
             RecorderControl.ACTION_BOOKMARK -> bookmark()
-            else -> if (holder.state.value.phase == Phase.IDLE) stopSelf()
+            else -> if (!starting && holder.state.value.phase == Phase.IDLE) stopSelf()
         }
         return START_NOT_STICKY
     }
 
     private fun start() {
+        // A repeated START (widget, tile, notification, a second tap) must not restart
+        // capture, and must not relabel a paused session's notification as recording.
+        val current = holder.state.value
+        if (starting || current.phase != Phase.IDLE) {
+            if (current.phase == Phase.RECORDING || current.phase == Phase.PAUSED) {
+                enterForeground(current.phase, current.elapsedMs)
+            }
+            return
+        }
         // A foreground service must call startForeground quickly, so do it before anything slow.
         enterForeground(Phase.RECORDING, 0)
-        if (starting || holder.state.value.phase != Phase.IDLE) return
+        stopRequested = false
         starting = true
         scope.launch {
             try {
@@ -99,12 +110,16 @@ class RecordingService : Service() {
             } catch (t: Throwable) {
                 fail(t)
             } finally { starting = false }
+            // A STOP that arrived while the mic was still opening is honoured here,
+            // instead of being dropped and leaving the recorder running.
+            if (stopRequested) { stopRequested = false; stopAndSaveInternal() }
         }
     }
 
     private fun pause(fromFocusLoss: Boolean) {
+        if (starting) return
         // A stray action can start the service with nothing to do; don't linger.
-        val e = engine ?: run { stopSelf(); return }
+        val e = engine ?: run { if (holder.state.value.phase == Phase.IDLE) stopSelf(); return }
         if (holder.state.value.phase != Phase.RECORDING) return
         e.pause()
         holder.update { it.copy(phase = Phase.PAUSED, level = 0f) }
@@ -113,7 +128,8 @@ class RecordingService : Service() {
     }
 
     private fun resume() {
-        val e = engine ?: run { stopSelf(); return }
+        if (starting) return
+        val e = engine ?: run { if (holder.state.value.phase == Phase.IDLE) stopSelf(); return }
         if (holder.state.value.phase != Phase.PAUSED) return
         requestFocus()
         e.resume()
@@ -122,7 +138,8 @@ class RecordingService : Service() {
     }
 
     private fun bookmark() {
-        val s = session ?: run { stopSelf(); return }
+        if (starting) return
+        val s = session ?: run { if (holder.state.value.phase == Phase.IDLE) stopSelf(); return }
         val st = holder.state.value
         if (st.phase == Phase.IDLE || st.phase == Phase.SAVING) return
         finalizer.appendBookmark(s, st.elapsedMs)
@@ -140,7 +157,14 @@ class RecordingService : Service() {
     }
 
     private suspend fun stopAndSaveInternal() {
-        val s = beginStop() ?: run { if (!starting) stopSelf(); return }
+        // Nothing to stop yet: remember it and let start() run it once the mic is open.
+        if (starting) { stopRequested = true; return }
+        val s = beginStop() ?: run {
+            // IDLE: nothing to save, so go away. SAVING: a second STOP (notification and
+            // screen tapped together) must not stop the service under the running save.
+            if (holder.state.value.phase == Phase.IDLE) stopSelf()
+            return
+        }
         enterForeground(Phase.SAVING, holder.state.value.elapsedMs)
         engine?.stop(); engine = null
         abandonFocus()
@@ -187,7 +211,13 @@ class RecordingService : Service() {
         val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
             .setOnAudioFocusChangeListener { change ->
-                if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) pause(true)
+                when (change) {
+                    // Focus is gone for good (a call took it): drop our request so that
+                    // resuming asks for it again, otherwise we never hear about the next
+                    // call and would record straight over it.
+                    AudioManager.AUDIOFOCUS_LOSS -> { abandonFocus(); pause(true) }
+                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> pause(true)
+                }
             }.build()
         focusRequest = req
         am.requestAudioFocus(req)

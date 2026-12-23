@@ -47,11 +47,16 @@ class WaveformExtractor @Inject constructor(@ApplicationContext private val cont
         val info = MediaCodec.BufferInfo()
         var inDone = false
         var outDone = false
+        // Same guard as the editor's decoder: never spin forever on a file the
+        // platform decoder refuses to produce audio for.
+        var idle = 0
         try {
             while (!outDone) {
+                var progressed = false
                 if (!inDone) {
                     val i = codec.dequeueInputBuffer(10_000)
                     if (i >= 0) {
+                        progressed = true
                         val buf = codec.getInputBuffer(i)!!
                         val n = ex.readSampleData(buf, 0)
                         if (n < 0) { codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inDone = true }
@@ -59,7 +64,10 @@ class WaveformExtractor @Inject constructor(@ApplicationContext private val cont
                     }
                 }
                 val o = codec.dequeueOutputBuffer(info, 10_000)
-                if (o >= 0) {
+                if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    progressed = true
+                } else if (o >= 0) {
+                    progressed = true
                     val out = codec.getOutputBuffer(o)!!.order(ByteOrder.LITTLE_ENDIAN)
                     val bar = ((info.presentationTimeUs.toDouble() / durUs) * bars).toInt().coerceIn(0, bars - 1)
                     var p = 0
@@ -74,6 +82,7 @@ class WaveformExtractor @Inject constructor(@ApplicationContext private val cont
                     codec.releaseOutputBuffer(o, false)
                     if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outDone = true
                 }
+                if (progressed) idle = 0 else if (++idle >= 300) break
             }
         } finally {
             runCatching { codec.stop() }; codec.release(); ex.release()

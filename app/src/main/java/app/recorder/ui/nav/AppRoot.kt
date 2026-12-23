@@ -59,12 +59,14 @@ object Routes {
 
 @HiltViewModel
 class RootViewModel @Inject constructor(
-    holder: RecorderStateHolder,
+    private val holder: RecorderStateHolder,
     private val settingsRepo: SettingsRepository,
     private val repo: app.recorder.domain.RecordingRepository,
     @dagger.hilt.android.qualifiers.ApplicationContext private val app: android.content.Context,
 ) : ViewModel() {
     val events: SharedFlow<RecEvent> = holder.events
+    /** A recording saved while the screen was not open, still waiting for its name. */
+    val pendingRename: StateFlow<Long?> = holder.pendingRename
     val settings: StateFlow<AppSettings?> = settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     init {
@@ -72,16 +74,11 @@ class RootViewModel @Inject constructor(
         // previously enabled variant (or the user had a removed color), and the
         // enabled alias must always match the stored choice.
         viewModelScope.launch {
-            runCatching {
-                val s = settingsRepo.current()
-                IconSwitch.apply(app, s.appIcon)
-                if (s.appIcon != IconSwitch.valid(s.appIcon)) {
-                    settingsRepo.update { it.copy(appIcon = IconSwitch.valid(it.appIcon)) }
-                }
-            }
+            runCatching { IconSwitch.apply(app, settingsRepo.current().appIcon) }
         }
     }
     fun rename(id: Long, title: String) { viewModelScope.launch { repo.rename(id, title) } }
+    fun nameDone() { holder.clearRequestName() }
     fun finishOnboarding() { viewModelScope.launch { settingsRepo.update { it.copy(onboardingDone = true) } } }
 }
 
@@ -98,13 +95,17 @@ fun AppRoot(vm: RootViewModel = hiltViewModel()) {
             val openLabel = stringResource(R.string.open)
             var renameId by remember { mutableStateOf<Long?>(null) }
             var renameText by remember { mutableStateOf("") }
+            val pendingName by vm.pendingRename.collectAsStateWithLifecycle()
+            // The prompt also appears when the recording was stopped while the app was
+            // in the background (notification), not only right after saving on screen.
+            LaunchedEffect(pendingName) {
+                pendingName?.let { if (renameId == null) { renameId = it; renameText = "" } }
+            }
 
             LaunchedEffect(Unit) {
                 vm.events.collect { e ->
                     when (e) {
-                        is RecEvent.Saved -> if (vm.settings.value?.askName == true) {
-                            renameId = e.id; renameText = ""
-                        } else {
+                        is RecEvent.Saved -> if (vm.settings.value?.askName != true) {
                             val r = snackbar.showSnackbar(ctx.getString(R.string.saved_snackbar), openLabel, duration = SnackbarDuration.Short)
                             if (r == SnackbarResult.ActionPerformed) nav.navigate(Routes.player(e.id))
                         }
@@ -120,11 +121,11 @@ fun AppRoot(vm: RootViewModel = hiltViewModel()) {
             // system back button always returns to Record.
             renameId?.let { rid ->
                 AlertDialog(
-                    onDismissRequest = { renameId = null },
+                    onDismissRequest = { renameId = null; vm.nameDone() },
                     title = { Text(stringResource(R.string.rename_title)) },
                     text = { OutlinedTextField(renameText, { renameText = it }, singleLine = true) },
-                    confirmButton = { TextButton({ if (renameText.isNotBlank()) vm.rename(rid, renameText.trim()); renameId = null }) { Text(stringResource(R.string.rename)) } },
-                    dismissButton = { TextButton({ renameId = null }) { Text(stringResource(R.string.cancel)) } },
+                    confirmButton = { TextButton({ if (renameText.isNotBlank()) vm.rename(rid, renameText.trim()); renameId = null; vm.nameDone() }) { Text(stringResource(R.string.rename)) } },
+                    dismissButton = { TextButton({ renameId = null; vm.nameDone() }) { Text(stringResource(R.string.cancel)) } },
                 )
             }
 

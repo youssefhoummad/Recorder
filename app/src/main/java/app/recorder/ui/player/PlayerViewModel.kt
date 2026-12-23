@@ -79,7 +79,8 @@ class PlayerViewModel @Inject constructor(
         viewModelScope.launch {
             while (true) {
                 if (player.isPlaying) _ui.update { it.copy(positionMs = player.currentPosition) }
-                delay(50)
+                // 20 Hz only while audio is actually moving; a paused player needs nothing.
+                delay(if (player.isPlaying) 50 else 250)
             }
         }
     }

@@ -48,6 +48,13 @@ class RecorderStateHolder @Inject constructor() {
     fun emit(event: RecEvent) { _events.tryEmit(event) }
     fun reset() { _state.value = RecState() }
 
+    private val _pendingRename = MutableStateFlow<Long?>(null)
+    /** A saved recording still waiting for the "ask for a name" prompt. Survives the
+     *  screen not being open when the recording was stopped, unlike a one-shot event. */
+    val pendingRename: StateFlow<Long?> = _pendingRename.asStateFlow()
+    fun requestName(id: Long) { _pendingRename.value = id }
+    fun clearRequestName() { _pendingRename.value = null }
+
     fun tick(elapsedMs: Long, rawLevel: Float) {
         _state.update { s ->
             // Fast attack, slow release so the meter looks alive but readable.

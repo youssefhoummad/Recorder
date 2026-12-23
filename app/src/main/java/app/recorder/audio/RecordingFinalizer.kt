@@ -74,7 +74,8 @@ class RecordingFinalizer @Inject constructor(
         if (!tmpOut.renameTo(out)) { tmpOut.copyTo(out, overwrite = true); tmpOut.delete() }
 
         val marks = if (s.bookmarks.exists()) s.bookmarks.readLines().mapNotNull { it.trim().toLongOrNull() } else emptyList()
-        val naming = settingsRepo.current().namingStyle
+        val settings = settingsRepo.current()
+        val naming = settings.namingStyle
         val nameNum = if (naming == app.recorder.domain.NamingStyle.COUNTER) settingsRepo.nextNameCounter() else 0
         val id = repo.insert(
             Recording(
@@ -85,6 +86,10 @@ class RecordingFinalizer @Inject constructor(
             marks,
         )
         s.deleteAll()
+        // "Ask for a name after each recording" must also work when the app is not on
+        // screen (stopped from the notification): the prompt waits here for the UI
+        // instead of riding on an event that would be dropped.
+        if (settings.askName) holder.requestName(id)
         runCatching { exportCopy(out, written.name) }
         id
     }
@@ -97,12 +102,21 @@ class RecordingFinalizer @Inject constructor(
         FolderExport.copy(context, android.net.Uri.parse(tree), file, mime)
     }
 
-    /** Deletes temp files a crash left behind: unfinished encodes and editor decode caches.
+    /** Deletes temp files a crash left behind: unfinished encodes and decode caches.
      *  Call at app start only, before any recording or editing can be running. */
     suspend fun cleanupStale(): Unit = withContext(Dispatchers.IO) {
-        val cutoff = System.currentTimeMillis() - 60L * 60 * 1000
-        recordingsDir.listFiles { f -> f.extension == "tmp" && f.lastModified() < cutoff }?.forEach { it.delete() }
-        context.cacheDir?.listFiles { f -> f.name.startsWith("edit_") && f.lastModified() < cutoff }?.forEach { it.delete() }
+        val now = System.currentTimeMillis()
+        val hourAgo = now - 60L * 60 * 1000
+        recordingsDir.listFiles { f -> f.extension == "tmp" && f.lastModified() < hourAgo }?.forEach { it.delete() }
+        // Editor and filter scratch files (decoded PCM, staged encodes) are transient;
+        // six hours is far longer than any edit, so nothing live is ever removed.
+        val scratchCutoff = now - 6L * 60 * 60 * 1000
+        context.cacheDir?.listFiles { f ->
+            (f.name.startsWith("edit_") || f.name.startsWith("fx_")) && f.lastModified() < scratchCutoff
+        }?.forEach { it.delete() }
+        // Waveform caches are keyed by size+mtime, so every edit orphans the old entry.
+        val weekAgo = now - 7L * 24 * 60 * 60 * 1000
+        context.cacheDir?.listFiles { f -> f.name.startsWith("wf_") && f.lastModified() < weekAgo }?.forEach { it.delete() }
     }
 
     /** Finds PCM sessions left by a crash or killed process and encodes them. Call at app start only. */
